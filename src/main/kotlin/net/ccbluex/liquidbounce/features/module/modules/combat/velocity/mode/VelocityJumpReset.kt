@@ -49,14 +49,16 @@ internal object VelocityJumpReset : VelocityMode("JumpReset") {
 
     private var limitUntilJump = 0
     private var isFallDamage = false
+    private var lastVelocityTime = 0L
 
     private var hitsUntilJump = JumpByReceivedHits.hitsUntilJump.random()
     private var ticksUntilJump = JumpByDelay.ticksUntilJump.random()
 
     @Suppress("ComplexCondition", "unused")
     private val movementInputHandler = handler<MovementInputEvent> { event ->
-        // To be able to alter velocity when receiving knockback, player must be sprinting.
-        if (player.hurtTime != 9 || !player.isOnGround || !player.isSprinting ||
+        // We only jump if we recently received a velocity packet (within 500ms) to avoid jumping on poison/fire damage
+        // and ensure we are actually reacting to knockback.
+        if (player.hurtTime != 9 || !player.isOnGround || (System.currentTimeMillis() - lastVelocityTime > 500L) ||
             isFallDamage || !isCooldownOver() || chance != 100f && Random.nextInt(100) > chance)
         {
             updateLimit()
@@ -83,6 +85,11 @@ internal object VelocityJumpReset : VelocityMode("JumpReset") {
             // We set this on every packet, because if the player gets hit afterward,
             // we will know that from the velocity.
             isFallDamage = velocityX == 0.0 && velocityZ == 0.0 && velocityY < 0
+
+            if (!isFallDamage) {
+                lastVelocityTime = System.currentTimeMillis()
+            }
+
             ModuleDebug.debugParameter(this, "VelocityX", velocityX)
             ModuleDebug.debugParameter(this, "VelocityY", velocityY)
             ModuleDebug.debugParameter(this, "VelocityZ", velocityZ)
